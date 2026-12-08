@@ -1,0 +1,8 @@
+OYO FastReader v7.4: experimental EPUB/TXT reader
+Portrait-only, 5 px margins, Tinos serif, 40/60/80/100/125/150%, 27 px line height at 100%.
+Warning: native E-paper refresh and touchscreen input have not been verified on OYO hardware.
+Framebuffer: 600x800 depth=16 stride=1200
+Touch X range: 0..4095; Y range: 0..4095
+Framebuffer bytes written (physical e-paper refresh UNVERIFIED).
+Key pressed: 248
+Key pressed: 243
