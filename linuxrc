@@ -1,0 +1,120 @@
+#!/bin/sh
+
+/bin/echo "mount /etc as ramfs"
+/bin/mount -n -t ramfs ramfs /etc
+/bin/mount -n -t tmpfs tmpfs /tmp
+/bin/cp -af /mnt/etc/* /etc
+#/bin/chmod 666 /dev/tts/0
+#/bin/mount -n -t ramfs ramfs /var/www
+#/bin/cp -R /mnt/www/* /var/www
+
+#echo "re-create the /etc/mtab entries"
+# re-create the /etc/mtab entries
+#/bin/mount -f -t cramfs -o remount,ro /dev/mtdblock/3 /
+#/bin/mount -f -t ramfs ramfs /etc
+
+#Leo
+/bin/mount -t yaffs /dev/mtdblock4 /mnt/storage
+#insmod /sbin/g_file_storage.ko file=/dev/mmcblk0p2 removable=1
+#mount rootfs rw on moviNand partition-3(by Howard,2010/01/06)
+/bin/mount -o rw /dev/mmcblk0p3 /rwdata
+
+#mount moviNAND
+/bin/mount -t vfat -o sync,noatime /dev/mmcblk0p2 /mnt/mmc0p2
+
+#mount 4th moviNand partition(by Howard,2010/03/01)
+/bin/mount -o rw,sync /dev/mmcblk0p4 /mnt/mmc0p4
+
+#kit
+/usr/local/sbin/touch_setting 1 10
+
+# OYO1 Touch v2: non-blocking controller probe and active-mode request.
+# Never block the startup of QBookApp if the touch hardware is defective.
+/usr/local/sbin/oyo_touch_probe.sh >/dev/null 2>&1 &
+/usr/local/sbin/get_env_adc_to_kernel.o
+/usr/local/sbin/get_env_voltage_to_kernel.o
+
+# howard, hotkey to do touch calibration (KEY_HOME, KEY_NEWS)
+/usr/local/sbin/touch_cmd 9 102 427
+
+# KEY_HOME, KEY_BOOK
+/usr/local/sbin/hotkey_cmd "echo 0 > /tmp/exec_em"  102 247
+
+# KEY_HOME, KEY_BOOK
+# /usr/local/sbin/hotkey_cmd /usr/local/sbin/usbdebug.sh 102 247
+mount /dev/mmcblk1p1 /mnt/mmc1p1
+# Put an EMPTY file named OYO_TOUCH_TEST on the root of a FAT-formatted SD card
+# to start the original QEngineer instead of QBookApp. Remove it for normal boot.
+if [ -f /mnt/mmc1p1/OYO_TOUCH_TEST ]; then
+    echo 0 > /tmp/exec_em
+fi
+# v7.5: safe QBookApp settings are the DEFAULT; tuning is opt-in.
+# Touch worked in QEngineer and this safe mode on the user's actual device.
+# v7.6: always preserve the proven touch working QBookApp safe mode.
+: > /tmp/oyo_safe_mode
+# FastReader v4: optional launch flags on FAT SD; touch hotkeys preserved.
+if [ -f /mnt/mmc1p1/OYO_SAFE_MODE ]; then
+    : > /tmp/oyo_safe_mode
+fi
+if [ -f /mnt/mmc1p1/OYO_ECO_MODE ]; then
+    : > /tmp/oyo_eco_mode
+fi
+if [ -f /mnt/mmc1p1/OYO_TURBO_IO ]; then
+    : > /tmp/oyo_turbo_io
+fi
+if [ -f /mnt/mmc1p1/OYO_PROFILE ]; then
+    : > /tmp/oyo_profile
+    # Copy the PREVIOUS boot's report, then create one for this boot.
+    if [ -r /rwdata/oyo_qbook_profile.txt ]; then
+        cp /rwdata/oyo_qbook_profile.txt /mnt/mmc1p1/OYO_QBOOK_PROFILE.TXT 2>/dev/null
+    fi
+fi
+# The diagnostic probe stores a small report; copy it on request.
+# It may not have finished if the device/controller is very slow.
+if [ -f /mnt/mmc1p1/OYO_TOUCH_LOG ] && [ -f /rwdata/oyo_touch_boot.log ]; then
+    cp /rwdata/oyo_touch_boot.log /mnt/mmc1p1/OYO_TOUCH_BOOT.TXT
+fi
+if [ -f /mnt/mmc1p1/usbdebug ]; then
+   echo "usbdebug"
+   /usr/local/sbin/usbdebug.sh
+fi
+# OYO native experimental reader. Leave disabled unless SD requests test.
+if [ -f /mnt/mmc1p1/OYO_NATIVE_TEST_76 ] && [ ! -f /mnt/mmc1p1/OYO_SAFE_MODE ]; then
+    : > /tmp/oyo_native_test
+fi
+umount /mnt/mmc1p1
+
+if [ -f /tmp/exec_em ]; then
+	# launch QEngineer
+	/qdutil/em/start /qdutil/em/QEngineer &
+elif [ -f /tmp/oyo_native_test ]; then
+    # experimental own ARM application; original still on device for rollback
+    /usr/local/sbin/oyo_native_reader_launcher.sh &
+else
+    # launch original QBookApp normally
+    . /usr/local/qisda/bin/QBookApp.sh &
+fi
+
+# No blocking before UI: governor / read-ahead changes happen in the background.
+if [ ! -f /tmp/oyo_safe_mode ]; then
+    /usr/local/sbin/oyo_fast_tune.sh >/dev/null 2>&1 &
+fi
+
+#for wifi
+#export LD_LIBRARY_PATH=/usr/local/arm/tslib/lib:/usr/local/Trolltech/QtEmbedded-4.5.1-arm/plugins/imageformats:/usr/local/lib
+#Hiko {
+#insmod /usr/local/sbin/mt5921sta_sdio.ko
+#Hiko }
+#/usr/local/sbin/iwconfig wlan0 mode managed essid WIFI_TEST_ONLY_ASUSAP
+#ifconfig wlan0 192.168.1.123
+#/sbin/udhcpc -i wlan0 -s /usr/local/sbin/simple.script
+exec /usr/local/sbin/s3c_wifi_cmd 2 &
+
+#for Touch (by Asuka)
+#exec /usr/local/sbin/touch_cmd 1 &
+
+
+
+exec /sbin/init
+#mount -t jffs2 /dev/mtdblock3 /demo
+#/demo/mfc sh.m5v vga.264           
